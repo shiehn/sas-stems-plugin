@@ -545,3 +545,42 @@ describe('StemsPanel - delete confirmation', () => {
     expect(screen.queryByTestId('audio-delete-confirm-modal')).toBeNull();
   });
 });
+
+// #585: a scene with stems tracks but no contract still lists them (they play), so they can be deleted; only adding
+// new tracks waits for a contract.
+describe('StemsPanel - scene with no contract (#585)', () => {
+  const noContract = { ...defaultSceneContext, hasContract: false };
+
+  it('lists the scene\'s tracks under a notice, deletable', async () => {
+    const deleteTrack = fn().mockResolvedValue(undefined);
+    const host = makeMockHost({ deleteTrack });
+    await act(async () => {
+      render(<StemsPanel host={host} activeSceneId="scene-1" isAuthenticated={true} isConnected={true} sceneContext={noContract} />);
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId('audio-delete-button')).toBeTruthy();
+    });
+    expect(screen.getByTestId('no-contract-notice-audio')).toBeTruthy();
+    expect(screen.queryByTestId('no-contract-placeholder-audio')).toBeNull();
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('audio-delete-button'));
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('audio-delete-confirm-confirm'));
+    });
+    await waitFor(() => {
+      expect(deleteTrack).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('shows the placeholder when the scene has no tracks', async () => {
+    const host = makeMockHost({ getPluginTracks: fn().mockResolvedValue([]) });
+    await act(async () => {
+      render(<StemsPanel host={host} activeSceneId="scene-1" isAuthenticated={true} isConnected={true} sceneContext={noContract} />);
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId('no-contract-placeholder-audio')).toBeTruthy();
+    });
+    expect(screen.queryByTestId('no-contract-notice-audio')).toBeNull();
+  });
+});
